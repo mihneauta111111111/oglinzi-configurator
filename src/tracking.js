@@ -135,7 +135,7 @@ export function trimitePurchase(dateServer, idComanda) {
 //   el, ar trimite date catre Meta si pentru cineva care a refuzat, iar
 //   politica noastra de cookie-uri promite explicit ca asta nu se intampla.
 // Parsare fara expresii regulate, intentionat: numele cookie-ului ar ajunge
-// in interiorul expresiei, iar un singur backslash scris greseit face
+// in interiorul expresiei, iar un singur backslash scris gresit face
 // potrivirea sa reuseasca doar pentru primul cookie din lista - exact genul
 // de greseala care nu se vede la testat pe o pagina curata.
 function cookie(nume) {
