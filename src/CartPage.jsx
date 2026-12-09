@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { trimiteInitiateCheckout } from './tracking'
+import { API_URL, tineMinteComanda } from './api'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart, MAX_CART_MIRRORS } from './CartContext'
 import MirrorPreview from './MirrorPreview'
@@ -111,8 +112,7 @@ export default function CartPage() {
     if (!items.length || !acceptTerms) return
     setSending(true)
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://halomirrors.local'
-      const response = await fetch(apiUrl + '/wp-json/halo/v1/request-quote', {
+      const response = await fetch(API_URL + '/wp-json/halo/v1/request-quote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -127,13 +127,19 @@ export default function CartPage() {
       })
       if (response.ok) {
         const result = await response.json()
-        clear()
         // Plata e obligatorie cand e disponibila - trimite direct la EuPlatesc,
         // fara ecran intermediar de unde s-ar putea intoarce pe site fara sa plateasca.
         if (result.payment_available && result.payment_url) {
+          // Cosul NU se goleste aici. Daca omului ii e refuzat cardul sau se
+          // razgandeste, se intoarce si il gaseste intact, in loc sa
+          // reconfigureze oglinda de la zero - poza, username, culoare, tot.
+          // Se goleste in /multumim, dupa ce serverul confirma plata.
+          tineMinteComanda(result.order_id, result.order_key)
           window.location.href = result.payment_url
           return
         }
+        // Fara plata online comanda e deja trimisa, deci cosul poate pleca.
+        clear()
         setSent(true)
       } else {
         const error = await response.json().catch(() => null)

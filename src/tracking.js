@@ -101,8 +101,22 @@ export function trimiteInitiateCheckout(items, valoare) {
   })
 }
 
-// Purchase lipseste intentionat de aici. Plata se termina pe domeniul
-// EuPlatesc, iar comanda e confirmata de un apel server-la-server care nu
-// trece prin browser - deci nu exista moment in care frontend-ul sa stie
-// singur ca s-a platit. Se adauga odata cu pagina de confirmare, care intai
-// intreaba serverul daca comanda chiar e platita, si abia apoi raporteaza.
+// Purchase. Se cheama DOAR din pagina de confirmare, si doar dupa ce
+// serverul a raspuns ca acea comanda chiar e platita. Suma vine tot de la
+// server: daca ar veni din adresa paginii, oricine ar putea deschide
+// /multumim?total=50000 si ne-ar raporta o vanzare inventata - iar Meta ar
+// invata din ea cui sa arate reclamele, cheltuind bugetul pe nimic.
+export function trimitePurchase(dateServer, idComanda) {
+  trimite('Purchase', {
+    value: dateServer.total,
+    currency: dateServer.currency || 'RON',
+    order_id: String(idComanda),
+    content_type: 'product',
+    content_ids: dateServer.contentIds || [],
+    num_items: dateServer.numItems || 0,
+    // Acelasi identificator e trimis si de pe server (Conversions API), ca
+    // Meta sa recunoasca cele doua raportari ca fiind aceeasi vanzare si sa
+    // nu o numere de doua ori.
+    event_id: 'order-' + idComanda,
+  })
+}
