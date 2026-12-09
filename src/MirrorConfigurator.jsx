@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCart, MAX_CART_MIRRORS } from './CartContext'
+import { trimiteViewContent, trimiteAddToCart } from './tracking'
 import MirrorPreview from './MirrorPreview'
 
 const MATERIALS = [
@@ -196,7 +197,46 @@ function MirrorConfigurator() {
     reader.readAsDataURL(file)
   }
 
+  // Configuratia curenta, in forma in care o folosesc si cosul si
+  // evenimentele de masurare - ca sa nu existe doua descrieri ale aceluiasi
+  // produs care sa o ia razna una fata de alta.
+  function configuratiaCurenta() {
+    return {
+      modelName,
+      materialName: isBaby ? 'Plexi / Acrilic' : selectedMaterial.name,
+      sizeLabel,
+      size: isBaby ? null : size,
+      stand: isBaby ? null : stand,
+      material: isBaby ? null : material,
+      led: isBaby ? null : led,
+      isBaby,
+      price: totalPrice,
+    }
+  }
+
+  // ViewContent: omul a ajuns la configurator si vede o oglinda configurata.
+  // Se trimite o singura data pe vizita, cand sectiunea intra in ecran - nu
+  // la fiecare schimbare de culoare, altfel raportul s-ar umple de zgomot.
+  const configuratorRef = useRef(null)
+  const viewContentTrimis = useRef(false)
+  useEffect(() => {
+    const el = configuratorRef.current
+    if (!el) return
+    const obs = new IntersectionObserver((intrari) => {
+      if (intrari.some((i) => i.isIntersecting) && !viewContentTrimis.current) {
+        viewContentTrimis.current = true
+        trimiteViewContent(configuratiaCurenta())
+        obs.disconnect()
+      }
+    }, { threshold: 0.3 })
+    obs.observe(el)
+    return () => obs.disconnect()
+    // Fara dependente: vrem exact o masuratoare, la prima intrare in ecran.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   function handleAddToCart() {
+    trimiteAddToCart(configuratiaCurenta())
     addItem({
       modelName,
       materialName: isBaby ? 'Plexi / Acrilic' : selectedMaterial.name,
@@ -225,7 +265,7 @@ function MirrorConfigurator() {
   }
 
   return (
-    <div style={{ position: 'relative', overflow: 'hidden' }}>
+    <div ref={configuratorRef} style={{ position: 'relative', overflow: 'hidden' }}>
       {/* Signature: the room lights up in the LED color you pick */}
       <div aria-hidden style={{ position: 'absolute', top: '6%', left: '50%', transform: 'translateX(-50%)', width: '82%', height: '68%', background: selectedLed.hex ? `radial-gradient(ellipse at center, ${selectedLed.hex}4d, ${selectedLed.hex}1f 42%, rgba(0,0,0,0) 70%)` : 'transparent', filter: 'blur(34px)', pointerEvents: 'none', transition: 'background 0.5s ease' }} />
       <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-16 grid lg:grid-cols-[1fr_420px] gap-10">

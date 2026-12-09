@@ -267,10 +267,12 @@ export function CookiePage() {
           ],
         },
         {
-          heading: '3. Cookie-uri de analiza si marketing',
+          heading: '3. Cookie-uri de marketing',
           paragraphs: [
-            'La momentul actual, site-ul nu foloseste cookie-uri de analiza (statistici trafic) sau de marketing (retargeting).',
-            'Daca in viitor vom activa astfel de cookie-uri (de exemplu pixel Meta/Facebook sau TikTok, pentru masurarea eficientei campaniilor publicitare), iti vom cere consimtamantul printr-un banner dedicat inainte de a le incarca, iar aceasta pagina va fi actualizata in consecinta.',
+            'Site-ul poate folosi cookie-uri de marketing, pentru a masura cat de bine functioneaza campaniile noastre publicitare si pentru a nu afisa reclame celor care au comandat deja. Acestea sunt administrate prin Google Tag Manager si includ pixelul Meta (Facebook/Instagram).',
+            'Aceste cookie-uri se incarca NUMAI daca alegi "Accepta toate" in banner-ul afisat la prima vizita. Daca alegi "Doar esentiale", nu se incarca nimic: nici Google Tag Manager, nici pixelul. Nu sunt blocate dupa incarcare - pur si simplu nu sunt cerute deloc de la serverele respective.',
+            'Prin ele, Meta poate afla ce pagini ai vizitat pe acest site, ce oglinda ai configurat si daca ai adaugat ceva in cos. Nu transmitem catre acestea numele, adresa, telefonul sau emailul tau.',
+            'Iti poti schimba alegerea oricand stergand datele site-ului din setarile browserului: banner-ul va reaparea la urmatoarea vizita. Daca modificam ce anume incarcam, te intrebam din nou, chiar daca ai raspuns deja o data.',
           ],
         },
         {

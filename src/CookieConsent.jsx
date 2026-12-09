@@ -1,25 +1,19 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-
-const STORAGE_KEY = 'halo_cookie_consent'
+import { readConsent, saveConsent } from './consent'
+import { MARKETING_ACTIV, porneste } from './tracking'
 
 export default function CookieConsent() {
-  const [visible, setVisible] = useState(() => {
-    try {
-      return !localStorage.getItem(STORAGE_KEY)
-    } catch {
-      // localStorage indisponibil (mod privat etc.) - nu blocam pagina pentru asta
-      return false
-    }
-  })
+  // readConsent() intoarce null si cand alegerea e dintr-o versiune mai veche
+  // a politicii - atunci banner-ul reapare, ca acordul sa fie dat pe ce se
+  // intampla acum, nu pe ce scria pe site cand a fost apasat prima oara.
+  const [visible, setVisible] = useState(() => readConsent() === null)
 
   function choose(value) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ value, date: new Date().toISOString() }))
-    } catch {
-      // ignoram - daca nu se poate salva, banner-ul revine la refresh, nu e grav
-    }
+    saveConsent(value)
     setVisible(false)
+    // Pixelii se incarca abia acum, dupa acord - niciodata inainte.
+    if (value === 'all') porneste()
   }
 
   if (!visible) return null
@@ -37,7 +31,10 @@ export default function CookieConsent() {
       <div className="max-w-6xl mx-auto px-5 sm:px-6 py-5 flex flex-col sm:flex-row items-center gap-4">
         <div className="spectrum-line hidden sm:block" style={{ width: '3px', height: '40px', flexShrink: 0 }} />
         <p className="text-[13px] text-white/70 leading-relaxed flex-1">
-          Folosim doar cookie-uri/stocare locala esentiale pentru functionarea site-ului (ex: cosul de cumparaturi). Nu avem inca cookie-uri de analiza sau marketing active.{' '}
+          Folosim cookie-uri/stocare locala esentiale pentru functionarea site-ului (ex: cosul de cumparaturi).{' '}
+          {MARKETING_ACTIV
+            ? 'Cu acordul tau folosim si cookie-uri de marketing (Meta/Facebook), ca sa masuram cat de bine functioneaza reclamele noastre. Nu se incarca daca alegi "Doar esentiale".'
+            : 'Nu avem inca cookie-uri de analiza sau marketing active.'}{' '}
           <Link to="/politica-cookie" className="underline text-white hover:text-white/80">Detalii in Politica cookie</Link>.
         </p>
         <div className="flex items-center gap-2.5 flex-shrink-0">

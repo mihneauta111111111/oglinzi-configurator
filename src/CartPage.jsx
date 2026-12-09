@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { trimiteInitiateCheckout } from './tracking'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart, MAX_CART_MIRRORS } from './CartContext'
 import MirrorPreview from './MirrorPreview'
@@ -94,6 +95,16 @@ export default function CartPage() {
   const shippingCost = useMemo(() => getCartShippingTotal(items, form.judet, form.localitate), [items, form.judet, form.localitate])
   const packagingCost = useMemo(() => getCartPackagingTotal(items, form.judet), [items, form.judet])
   const grandTotal = total + (shippingCost || 0) + packagingCost
+
+  // InitiateCheckout: omul a ajuns in cos cu produse in el - de aici incolo
+  // completeaza datele si plateste. O singura raportare pe vizita in cos,
+  // chiar daca se mai intoarce sa schimbe cantitati.
+  const checkoutTrimis = useRef(false)
+  useEffect(() => {
+    if (checkoutTrimis.current || !items.length) return
+    checkoutTrimis.current = true
+    trimiteInitiateCheckout(items, grandTotal)
+  }, [items, grandTotal])
 
   async function handleSubmit(e) {
     e.preventDefault()
