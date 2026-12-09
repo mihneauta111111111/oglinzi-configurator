@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { trimiteInitiateCheckout } from './tracking'
+import { contextMarketing, trimiteInitiateCheckout } from './tracking'
 import { API_URL, tineMinteComanda } from './api'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart, MAX_CART_MIRRORS } from './CartContext'
@@ -123,6 +123,10 @@ export default function CartPage() {
           packagingCost,
           total: grandTotal,
           items,
+          // Cookie-urile de atribuire si acordul pentru marketing. Serverul le
+          // pastreaza pe comanda si le foloseste cand raporteaza vanzarea
+          // dupa plata - vezi contextMarketing() din src/tracking.js.
+          ...contextMarketing(),
         }),
       })
       if (response.ok) {

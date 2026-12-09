@@ -120,3 +120,42 @@ export function trimitePurchase(dateServer, idComanda) {
     event_id: 'order-' + idComanda,
   })
 }
+
+// --- Context pentru raportarea de pe server ------------------------------
+// Vanzarea e raportata si de pe serverul WordPress (Conversions API), ca sa
+// nu se piarda cand browserul nu reuseste - ad-blocker, Safari, sau omul
+// inchide pagina de confirmare prea repede. Serverul are nevoie de doua
+// lucruri pe care doar browserul le stie:
+//
+//   _fbp / _fbc - cookie-urile puse de pixel pe halomirrors.ro, care spun din
+//   ce reclama a venit omul. Serverul sta pe api.halomirrors.ro, alt
+//   subdomeniu, si cererea pleaca fara credentiale: nu le poate citi singur.
+//
+//   acordul pentru marketing - serverul nu vede banner-ul de cookie-uri. Fara
+//   el, ar trimite date catre Meta si pentru cineva care a refuzat, iar
+//   politica noastra de cookie-uri promite explicit ca asta nu se intampla.
+// Parsare fara expresii regulate, intentionat: numele cookie-ului ar ajunge
+// in interiorul expresiei, iar un singur backslash scris greseit face
+// potrivirea sa reuseasca doar pentru primul cookie din lista - exact genul
+// de greseala care nu se vede la testat pe o pagina curata.
+function cookie(nume) {
+  if (typeof document === 'undefined') return ''
+  for (const bucata of document.cookie.split(';')) {
+    const egal = bucata.indexOf('=')
+    if (egal < 0) continue
+    if (bucata.slice(0, egal).trim() !== nume) continue
+    return decodeURIComponent(bucata.slice(egal + 1).trim())
+  }
+  return ''
+}
+
+export function contextMarketing() {
+  const permis = MARKETING_ACTIV && marketingPermis()
+  return {
+    marketingConsent: permis,
+    // Fara acord pixelul nu s-a incarcat niciodata, deci cookie-urile nici nu
+    // exista - dar nu ne bazam pe asta, le cerem doar cand avem dreptul.
+    fbp: permis ? cookie('_fbp') : '',
+    fbc: permis ? cookie('_fbc') : '',
+  }
+}
