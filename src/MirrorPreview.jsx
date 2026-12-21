@@ -52,6 +52,65 @@ const PersonIcon = ({ size = 25 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" {...line}><circle cx="12" cy="8.5" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></svg>
 )
 
+// Camp de scris care isi ia latimea din propriul text.
+//
+// Un <input> obisnuit are o latime fixa, mult mai mare decat cifra din el.
+// Langa inimioara sau langa bifa ar lasa un dreptunghi gol care impinge
+// restul randului, iar postarea nu ar mai semana cu o postare. Asa ca punem
+// o copie ascunsa a textului, ii masuram latimea si dam campului exact atata
+// loc cat ii trebuie.
+//
+// Componenta sta in afara lui MirrorPreview intentionat. Definita inauntru,
+// React ar vedea la fiecare tastare un alt tip de componenta, ar arunca
+// campul si ar pune altul in loc - adica s-ar pierde cursorul si s-ar inchide
+// tastatura dupa fiecare litera.
+function CampLipit({ valoare, onChange, eticheta, placeholder, stilText, stilBaza, fundal, onFocus, onBlur, onKeyDown, latimeMax }) {
+  const masuraRef = useRef(null)
+  const [latime, setLatime] = useState(0)
+
+  // Ca la descriere: fontul site-ului se incarca dupa primul randat, deci
+  // masuram din nou atunci, nu doar la montare. offsetWidth, nu dreptunghiul
+  // vizual, pentru ca latimea o dam tot in pixelii proprii ai elementului si
+  // configuratorul pune un zoom peste baby.halo.
+  useLayoutEffect(() => {
+    const el = masuraRef.current
+    if (!el) return
+    const masoara = () => setLatime(el.offsetWidth)
+    masoara()
+    const obs = new ResizeObserver(masoara)
+    obs.observe(el)
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(masoara).catch(() => {})
+    return () => obs.disconnect()
+  }, [valoare, placeholder])
+
+  return (
+    // Latimea masurata o punem pe invelis, nu pe camp, iar campul ia 100% din
+    // el. Invers nu merge: un invelis fara latime proprie se intinde dupa ce
+    // are inauntru, asa ca plafonul lui nu mai are ce taia si un numar lung
+    // tot impinge randul (masurat: celelalte cifre se mutau cu 20px).
+    <span style={{ position: 'relative', display: 'inline-block', width: Math.max(latime, 8) + 'px', maxWidth: latimeMax, ...stilText }}>
+      <span ref={masuraRef} aria-hidden style={{ position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', pointerEvents: 'none' }}>{valoare || placeholder}</span>
+      <input
+        value={valoare}
+        onChange={onChange}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+        placeholder={placeholder}
+        aria-label={eticheta}
+        enterKeyHint="done"
+        spellCheck={false}
+        autoCorrect="off"
+        // Plafonul (pus pe invelis) e in em, nu in pixeli, ca sa se scaleze o
+        // data cu textul pe toate marimile de oglinda. Peste el campul
+        // deruleaza pe dinauntru: asa un nume lung sau un numar absurd nu
+        // impinge niciodata bifa si nici cifrele din rand.
+        style={{ ...stilBaza, background: fundal }}
+      />
+    </span>
+  )
+}
+
 export default function MirrorPreview({
   username = 'afacerea.ta',
   verified = true,
@@ -72,8 +131,13 @@ export default function MirrorPreview({
   // Editarea prin apasare directa. Implicit oprita: in cos oglinda e doar o
   // miniatura, iar acolo nu are ce cauta un camp de scris.
   editabil = false,
-  onCaptionChange,
-  onLocationChange,
+  // Un singur apel pentru toate campurile scrise - onSchimba('nume', valoare).
+  // Altfel lista de proprietati ar creste cu cate una pentru fiecare cifra de
+  // pe postare si ar fi usor sa uiti una.
+  onSchimba,
+  // Poza vine separat: nu e un text, ci un fisier care mai si trebuie
+  // micsorat inainte de a fi tinut minte.
+  onAvatarChange,
   // Randul cu orasul se ascunde cand clientul stinge butonul de locatie. Fara
   // asta, in modul editabil ar ramane un camp gol de apasat pentru un rand pe
   // care omul tocmai l-a scos de pe oglinda.
@@ -118,6 +182,29 @@ export default function MirrorPreview({
     }
   }
 
+  // Ce se repeta la fiecare camp: aceeasi trimitere in sus, acelasi fundal cat
+  // timp e in lucru, aceeasi tasta de incheiere. Strans intr-un singur loc ca
+  // sa nu scape unul cu alt comportament.
+  const camp = (nume) => ({
+    stilBaza: stilCamp,
+    fundal: fundal(nume),
+    onChange: (e) => onSchimba && onSchimba(nume, e.target.value),
+    onFocus: () => setCampActiv(nume),
+    onBlur: () => setCampActiv(null),
+    onKeyDown: tastaIncheie,
+  })
+  const stilCifra = { fontSize: '12px', fontWeight: '700' }
+
+  // Inelul e pus pe interior (box-sizing: border-box), ca poza sa ocupe exact
+  // acelasi loc si inelul sa o taie curat in cerc, nu sa creasca avatarul.
+  // Grosimea e un numar intreg pentru ca browserele coboara fractiunile la
+  // intregul de dedesubt - 1.5px se desena ca 1px, adica vreun milimetru si
+  // jumatate pe oglinda tiparita, prea putin ca sa delimiteze ceva.
+  const stilAvatar = { width: '42px', height: '42px', boxSizing: 'border-box', border: '2px solid ' + avatarRing, borderRadius: '50%', overflow: 'hidden', background: avatarBg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }
+  const continutAvatar = avatar
+    ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+    : <span style={{ fontSize: '13px', fontWeight: '700', color: avatarText, textTransform: 'uppercase' }}>{username.slice(0, 2)}</span>
+
   const numeRef = useRef(null)
   const captionRef = useRef(null)
   const [latimeNume, setLatimeNume] = useState(0)
@@ -157,26 +244,39 @@ export default function MirrorPreview({
       {/* Post header (avatar + username + menu) */}
       <div style={{ padding: '16px 18px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
-          {/* Inelul e pus pe interior (box-sizing: border-box), ca poza sa
-              ocupe exact acelasi loc ca inainte si inelul sa o taie curat in
-              cerc, nu sa creasca avatarul. Grosimea e un numar intreg pentru
-              ca browserele coboara fractiunile la intregul de dedesubt - 1.5px
-              se desena ca 1px, adica vreun milimetru si jumatate pe oglinda
-              tiparita, prea putin ca sa delimiteze ceva. */}
-          <div style={{ width: '42px', height: '42px', boxSizing: 'border-box', border: '2px solid ' + avatarRing, borderRadius: '50%', overflow: 'hidden', background: avatarBg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            {avatar
-              ? <img src={avatar} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              : <span style={{ fontSize: '13px', fontWeight: '700', color: avatarText, textTransform: 'uppercase' }}>{username.slice(0, 2)}</span>}
-          </div>
+          {editabil ? (
+            // Un <label>, nu un buton care apeleaza input.click(): pe iPhone
+            // deschiderea selectorului de fisiere e permisa doar din gestul
+            // omului, iar un click dat din cod pe alt element e pornit cu
+            // intarziere si uneori e refuzat in tacere. Eticheta e drumul pe
+            // care browserul il face oricum singur.
+            <label style={{ ...stilAvatar, cursor: 'pointer' }}>
+              {continutAvatar}
+              <input type="file" accept="image/*" onChange={onAvatarChange} style={{ display: 'none' }} />
+            </label>
+          ) : (
+            <div style={stilAvatar}>{continutAvatar}</div>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
-              <span style={{ fontSize: '19px', fontWeight: '700', color: postText, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{username}</span>
+              {editabil ? (
+                <CampLipit
+                  {...camp('nume')}
+                  valoare={username}
+                  placeholder="numele tau"
+                  eticheta="Numele scris pe oglinda"
+                  stilText={{ fontSize: '19px', fontWeight: '700', color: postText, letterSpacing: '-0.01em' }}
+                  latimeMax="9em"
+                />
+              ) : (
+                <span style={{ fontSize: '19px', fontWeight: '700', color: postText, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{username}</span>
+              )}
               {verified && <VerifiedBadge size={17} />}
             </div>
             {locatieVizibila && (editabil ? (
               <input
                 value={location}
-                onChange={(e) => onLocationChange && onLocationChange(e.target.value)}
+                onChange={camp('locatie').onChange}
                 onFocus={() => setCampActiv('locatie')}
                 onBlur={() => setCampActiv(null)}
                 onKeyDown={tastaIncheie}
@@ -204,10 +304,10 @@ export default function MirrorPreview({
 
       {/* Action bar: four inline stats + saved */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '13px 13px 5px', color: postText }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '5px', marginRight: '11px', whiteSpace: 'nowrap' }}><HeartFilled size={21} /><span style={{ fontSize: '12px', fontWeight: '700' }}>{likes} likes</span></span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: '10px', whiteSpace: 'nowrap' }}><CommentIcon size={20} /><span style={{ fontSize: '12px', fontWeight: '700' }}>{comments}</span></span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: '10px', whiteSpace: 'nowrap' }}><RepostIcon size={20} /><span style={{ fontSize: '12px', fontWeight: '700' }}>{reposts}</span></span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}><ShareIcon size={19} /><span style={{ fontSize: '12px', fontWeight: '700' }}>{shares}</span></span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '5px', marginRight: '11px', whiteSpace: 'nowrap' }}><HeartFilled size={21} /><span style={stilCifra}>{editabil ? <CampLipit {...camp('likes')} valoare={likes} placeholder="0" eticheta="Numarul de aprecieri" stilText={stilCifra} latimeMax="3em" /> : likes} likes</span></span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: '10px', whiteSpace: 'nowrap' }}><CommentIcon size={20} /><span style={stilCifra}>{editabil ? <CampLipit {...camp('comentarii')} valoare={comments} placeholder="0" eticheta="Numarul de comentarii" stilText={stilCifra} latimeMax="3em" /> : comments}</span></span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', marginRight: '10px', whiteSpace: 'nowrap' }}><RepostIcon size={20} /><span style={stilCifra}>{editabil ? <CampLipit {...camp('repostari')} valoare={reposts} placeholder="0" eticheta="Numarul de repostari" stilText={stilCifra} latimeMax="3em" /> : reposts}</span></span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}><ShareIcon size={19} /><span style={stilCifra}>{editabil ? <CampLipit {...camp('distribuiri')} valoare={shares} placeholder="0" eticheta="Numarul de distribuiri" stilText={stilCifra} latimeMax="3em" /> : shares}</span></span>
         <span style={{ marginLeft: 'auto', paddingLeft: '6px' }}><BookmarkFilled size={21} /></span>
       </div>
 
@@ -226,7 +326,7 @@ export default function MirrorPreview({
               ref={captionRef}
               rows={1}
               value={caption}
-              onChange={(e) => onCaptionChange && onCaptionChange(e.target.value)}
+              onChange={camp('descriere').onChange}
               onFocus={() => setCampActiv('descriere')}
               onBlur={() => setCampActiv(null)}
               onKeyDown={tastaIncheie}
@@ -250,7 +350,23 @@ export default function MirrorPreview({
           </>
         )}
       </div>
-      <div style={{ padding: '3px 16px 14px', fontSize: '14px', fontStyle: 'italic', color: postText }}>{hashtags}</div>
+      <div style={{ padding: '3px 16px 14px', fontSize: '14px', fontStyle: 'italic', color: postText }}>
+        {editabil ? (
+          <input
+            value={hashtags}
+            onChange={camp('hashtaguri').onChange}
+            onFocus={() => setCampActiv('hashtaguri')}
+            onBlur={() => setCampActiv(null)}
+            onKeyDown={tastaIncheie}
+            placeholder="#hashtagurile tale"
+            aria-label="Hashtagurile scrise pe oglinda"
+            enterKeyHint="done"
+            spellCheck={false}
+            autoCorrect="off"
+            style={{ ...stilCamp, fontStyle: 'italic', background: fundal('hashtaguri') }}
+          />
+        ) : hashtags}
+      </div>
 
       {/* Bottom nav */}
       <div style={{ borderTop: '1px solid ' + postBorder, padding: '12px 22px 15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: postText }}>

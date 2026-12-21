@@ -197,6 +197,20 @@ function MirrorConfigurator() {
     reader.readAsDataURL(file)
   }
 
+  // Numele campurilor apasabile de pe oglinda, legate de starea lor.
+  // Previzualizarea nu stie cum se cheama variabilele de aici - trimite doar
+  // ce camp s-a schimbat, iar traducerea se face in locul asta, unul singur.
+  const campuriOglinda = {
+    nume: setUsername,
+    locatie: setLocation,
+    likes: setLikes,
+    comentarii: setComments,
+    repostari: setReposts,
+    distribuiri: setShares,
+    descriere: setCaption,
+    hashtaguri: setHashtags,
+  }
+
   // Configuratia curenta, in forma in care o folosesc si cosul si
   // evenimentele de masurare - ca sa nu existe doua descrieri ale aceluiasi
   // produs care sa o ia razna una fata de alta.
@@ -289,20 +303,22 @@ function MirrorConfigurator() {
             hashtags={hashtags}
             ledHex={selectedLed.hex}
             aspectRatio={isBaby ? BABY_ASPECT_RATIO : HALO_ASPECT_RATIO}
-            // Descrierea si orasul se scriu direct pe oglinda. Pe telefon,
+            // Totul de pe postare se schimba apasand direct pe oglinda: poza,
+            // numele, cifrele, descrierea, orasul, hashtagurile. Pe telefon,
             // altfel, omul trebuia sa deruleze pana jos, sa deschida
             // "Personalizeaza" si sa caute campul - cu oglinda iesita din
-            // ecran, adica fara sa vada ce scrie.
+            // ecran, adica fara sa vada ce scrie. Campurile din formular raman
+            // la locul lor: sunt acelasi lucru, doar alt drum spre el.
             editabil
             arataLocatie={showLocation}
-            onCaptionChange={setCaption}
-            onLocationChange={setLocation}
+            onSchimba={(nume, valoare) => campuriOglinda[nume] && campuriOglinda[nume](valoare)}
+            onAvatarChange={handleAvatar}
           />
 
           {/* Grounding reflection */}
           <div style={{ width: '160px', height: '12px', margin: '20px auto 0', borderRadius: '50%', background: 'rgba(0,0,0,0.13)', filter: 'blur(9px)' }} />
           <p className="text-[11px] text-black/40 text-center mt-3">
-            Apasa direct pe descriere sau pe oras ca sa le schimbi
+            Apasa direct pe oglinda - poza, nume, cifre, text - ca sa le schimbi
           </p>
         </div>
 
