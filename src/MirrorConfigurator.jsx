@@ -504,7 +504,11 @@ function MirrorConfigurator() {
               Maximum {MAX_CART_MIRRORS} oglinzi pe comanda. Pentru mai multe, suna-ne la 0728 085 494.
             </p>
           ) : (
-            <p className="text-[11px] text-black/45 text-center pt-3">Plata securizata &nbsp;·&nbsp; Livrare in toata tara &nbsp;·&nbsp; Fara plata acum</p>
+            // Scria "Fara plata acum", ramas din perioada in care site-ul
+            // aduna cereri de oferta si nu incasa nimic. De cand exista plata
+            // online, era o promisiune falsa facuta exact sub butonul pe care
+            // omul decide.
+            <p className="text-[11px] text-black/45 text-center pt-3">Plata securizata &nbsp;·&nbsp; Livrare in toata tara &nbsp;·&nbsp; Card sau ramburs</p>
           )}
         </div>
       </div>

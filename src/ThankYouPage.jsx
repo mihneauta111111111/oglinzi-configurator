@@ -28,6 +28,7 @@ export default function ThankYouPage() {
   const [stare, setStare] = useState(id && cheie ? 'verific' : 'linkInvalid')
   const [comanda, setComanda] = useState(null)
   const raportat = useRef(false)
+  const esteRamburs = comanda?.paymentMethod === 'ramburs'
 
   useEffect(() => {
     if (!id || !cheie) return
@@ -86,7 +87,10 @@ export default function ThankYouPage() {
 
       {stare === 'verific' && (
         <>
-          <h1 className="font-display text-3xl font-medium mb-3">Confirmam plata</h1>
+          {/* Titlu neutru: aici inca nu stim daca omul a platit cu cardul sau
+              a ales ramburs, iar "confirmam plata" ar fi o minciuna pentru al
+              doilea, care nu a platit nimic si nici nu trebuie sa plateasca. */}
+          <h1 className="font-display text-3xl font-medium mb-3">Confirmam comanda</h1>
           <p className="text-[#17181A]/60 text-[15px] mb-8">
             Dureaza cateva secunde. Te rugam sa nu inchizi pagina.
           </p>
@@ -97,13 +101,23 @@ export default function ThankYouPage() {
 
       {stare === 'platit' && (
         <>
-          <h1 className="font-display text-3xl font-medium mb-3">Plata a fost confirmata</h1>
+          {/* La ramburs serverul raspunde tot "platit" - asa vede WooCommerce
+              o comanda confirmata - dar omul nu a scos inca niciun ban. Daca
+              i-am scrie "plata a fost confirmata", ar inchide pagina crezand
+              ca a terminat si ar fi luat prin surprindere la usa. */}
+          <h1 className="font-display text-3xl font-medium mb-3">
+            {esteRamburs ? 'Comanda a fost inregistrata' : 'Plata a fost confirmata'}
+          </h1>
           <p className="text-[#17181A]/60 text-[15px] mb-2">
             Multumim! Comanda <strong className="text-[#17181A]">#{id}</strong> e inregistrata si intra in productie.
           </p>
           {comanda?.total != null && (
             <p className="text-[#17181A]/60 text-[15px] mb-8">
-              Total achitat: <strong className="text-[#17181A]">{comanda.total} RON</strong>. Ti-am trimis confirmarea si pe email.
+              {esteRamburs ? (
+                <>De plata la livrare: <strong className="text-[#17181A]">{comanda.total} RON</strong>, direct curierului. Ti-am trimis detaliile si pe email.</>
+              ) : (
+                <>Total achitat: <strong className="text-[#17181A]">{comanda.total} RON</strong>. Ti-am trimis confirmarea si pe email.</>
+              )}
             </p>
           )}
           <p className="text-[#17181A]/50 text-[13.5px] mb-8">

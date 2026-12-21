@@ -63,6 +63,10 @@ export default function CartPage() {
     customerType: 'pf', lastName: '', firstName: '', phone: '', email: '', address: '', reper: '',
     judet: '', localitate: '', postcode: '',
     companyName: '', cui: '', regCom: '',
+    // Cardul ramane implicit: banii sunt deja incasati cand pleaca marfa, iar
+    // oglinda e facuta la comanda, deci un refuz la usa inseamna un produs
+    // personalizat pe care nu-l mai poate cumpara nimeni altcineva.
+    paymentMethod: 'card',
   })
   const [localitatiOptions, setLocalitatiOptions] = useState([])
   const [acceptTerms, setAcceptTerms] = useState(false)
@@ -131,8 +135,16 @@ export default function CartPage() {
       })
       if (response.ok) {
         const result = await response.json()
-        // Plata e obligatorie cand e disponibila - trimite direct la EuPlatesc,
-        // fara ecran intermediar de unde s-ar putea intoarce pe site fara sa plateasca.
+        // Cine a ales cardul pleaca direct la EuPlatesc, fara ecran
+        // intermediar din care s-ar putea intoarce pe site fara sa plateasca.
+        // Ramburs: nu e nimic de platit acum, comanda e deja inregistrata.
+        // Mergem pe aceeasi pagina de confirmare ca la card - un singur drum
+        // de final inseamna un singur loc din care se raporteaza vanzarea.
+        if (result.payment_method === 'ramburs') {
+          tineMinteComanda(result.order_id, result.order_key)
+          navigate('/multumim?comanda=' + encodeURIComponent(result.order_id) + '&cheie=' + encodeURIComponent(result.order_key))
+          return
+        }
         if (result.payment_available && result.payment_url) {
           // Cosul NU se goleste aici. Daca omului ii e refuzat cardul sau se
           // razgandeste, se intoarce si il gaseste intact, in loc sa
@@ -343,6 +355,32 @@ export default function CartPage() {
               <FieldLabel required>Cod postal</FieldLabel>
               <input value={form.postcode} onChange={set('postcode')} placeholder="cod postal" required className="w-full rounded-lg border border-black/10 px-3 py-2.5 text-[13px] focus:outline-none focus:border-[#17181A]" />
             </label>
+            <p className="text-[11px] uppercase tracking-[0.12em] text-black/40 font-medium pt-4 pb-1">Modalitate de plata</p>
+            <div className="grid gap-2">
+              {[
+                ['card', 'Online cu cardul', 'Platesti acum, in siguranta, prin EuPlatesc.'],
+                ['ramburs', 'Ramburs la livrare', 'Platesti curierului cand primesti oglinda.'],
+              ].map(([val, titlu, explicatie]) => {
+                const ales = form.paymentMethod === val
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, paymentMethod: val }))}
+                    aria-pressed={ales}
+                    className={'w-full text-left rounded-xl border px-3.5 py-3 transition-colors ' + (ales ? 'border-[#17181A] bg-[#17181A]/[0.03]' : 'border-black/10 hover:border-black/25')}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span aria-hidden className={'inline-flex items-center justify-center rounded-full border flex-shrink-0 ' + (ales ? 'border-[#17181A]' : 'border-black/25')} style={{ width: '16px', height: '16px' }}>
+                        {ales && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#17181A' }} />}
+                      </span>
+                      <span className="text-[13px] font-medium">{titlu}</span>
+                    </span>
+                    <span className="block text-[11.5px] text-black/45 mt-1 pl-[26px] leading-snug">{explicatie}</span>
+                  </button>
+                )
+              })}
+            </div>
             <label className="flex items-start gap-2 pt-1 text-[12px] text-black/60 leading-snug">
               <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} required className="mt-0.5" />
               <span>
@@ -350,7 +388,11 @@ export default function CartPage() {
               </span>
             </label>
             <button type="submit" disabled={sending || !acceptTerms} className="cta-glow w-full bg-[#17181A] text-white rounded-full py-3.5 text-[14px] font-medium disabled:opacity-60 mt-1">
-              {sending ? 'Se trimite...' : 'Trimite comanda'}
+              {sending
+                ? 'Se trimite...'
+                : form.paymentMethod === 'ramburs'
+                  ? 'Trimite comanda'
+                  : 'Plateste ' + grandTotal + ' RON'}
             </button>
           </form>
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-black/45 mt-3">

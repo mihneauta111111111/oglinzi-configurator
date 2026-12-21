@@ -84,7 +84,8 @@ export function TermsPage() {
         {
           heading: '5. Plata',
           paragraphs: [
-            'Modalitatea de plata (ramburs la curier, transfer bancar sau plata online cu cardul, dupa caz) se stabileste la confirmarea comenzii, in functie de optiunile disponibile la acel moment.',
+            'Alegi modalitatea de plata in cos, inainte de a trimite comanda: online cu cardul (prin procesatorul EuPlatesc) sau ramburs la livrare, achitat curierului in momentul primirii.',
+            'La plata online, comanda intra in productie dupa confirmarea platii. La ramburs, comanda intra in productie imediat, iar suma se achita integral la livrare.',
           ],
         },
         {
