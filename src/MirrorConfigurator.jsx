@@ -289,10 +289,21 @@ function MirrorConfigurator() {
             hashtags={hashtags}
             ledHex={selectedLed.hex}
             aspectRatio={isBaby ? BABY_ASPECT_RATIO : HALO_ASPECT_RATIO}
+            // Descrierea si orasul se scriu direct pe oglinda. Pe telefon,
+            // altfel, omul trebuia sa deruleze pana jos, sa deschida
+            // "Personalizeaza" si sa caute campul - cu oglinda iesita din
+            // ecran, adica fara sa vada ce scrie.
+            editabil
+            arataLocatie={showLocation}
+            onCaptionChange={setCaption}
+            onLocationChange={setLocation}
           />
 
           {/* Grounding reflection */}
           <div style={{ width: '160px', height: '12px', margin: '20px auto 0', borderRadius: '50%', background: 'rgba(0,0,0,0.13)', filter: 'blur(9px)' }} />
+          <p className="text-[11px] text-black/40 text-center mt-3">
+            Apasa direct pe descriere sau pe oras ca sa le schimbi
+          </p>
         </div>
 
         {/* Reassurance card (desktop) - fills the space next to the form */}

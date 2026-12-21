@@ -1,5 +1,21 @@
 // The Instagram-post mirror card, reused at full size in the configurator and
 // scaled down as a thumbnail in the cart.
+//
+// Cu editabil=true, descrierea si orasul se pot scrie direct pe oglinda, prin
+// apasare. Sunt campuri native (<input>/<textarea>), nu contentEditable si nu
+// un panou peste tastatura, si asta e o alegere, nu o scurtatura:
+//
+//   - apasarea cade chiar pe camp, deci tastatura se deschide sigur, inclusiv
+//     pe iPhone, unde focus dat din cod in afara unui gest al omului nu o
+//     deschide deloc;
+//   - browserul deruleaza singur campul deasupra tastaturii - nu trebuie sa
+//     calculam noi inaltimea ei si nu ramane nimic ascuns in spatele ei;
+//   - contentEditable ar fi dat exact bataile de cap pe care le vrem evitate:
+//     cursor pus gresit in interiorul containerelor scalate (configuratorul
+//     foloseste zoom pentru baby.halo), text lipit cu formatare, manere de
+//     selectie pe iOS.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' }
 
 const HeartFilled = ({ size = 24, color = '#ed4956' }) => (
@@ -53,7 +69,17 @@ export default function MirrorPreview({
   // (1.0x0.5m, 1.2x0.6m, 1.4x0.7m, 1.6x0.8m - toate 1:2). baby.halo e
   // 26x15cm, deci primeste "15 / 26" de la configurator.
   aspectRatio = '1 / 2',
+  // Editarea prin apasare directa. Implicit oprita: in cos oglinda e doar o
+  // miniatura, iar acolo nu are ce cauta un camp de scris.
+  editabil = false,
+  onCaptionChange,
+  onLocationChange,
+  // Randul cu orasul se ascunde cand clientul stinge butonul de locatie. Fara
+  // asta, in modul editabil ar ramane un camp gol de apasat pentru un rand pe
+  // care omul tocmai l-a scos de pe oglinda.
+  arataLocatie,
 }) {
+  const [campActiv, setCampActiv] = useState(null)
   const postBg = dark ? '#000000' : '#ffffff'
   const postText = dark ? '#f5f5f5' : '#000000'
   const postBorder = dark ? '#262626' : '#efefef'
@@ -67,6 +93,64 @@ export default function MirrorPreview({
   const avatarRing = dark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.22)'
 
   const glow = ledHex ? '0 0 44px 2px ' + ledHex + '55, ' : ''
+
+  const locatieVizibila = arataLocatie === undefined ? Boolean(location) : arataLocatie
+
+  // Fundal discret pe campul in curs de editare. Nu marcam permanent textul
+  // cu linii punctate sau creioane: oglinda de pe ecran e chiar produsul care
+  // se tipareste, iar un indiciu de interfata lasat acolo s-ar citi ca parte
+  // din desen - omul ar crede ca il primeste pe sticla.
+  const fundalActiv = dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.05)'
+  const fundal = (nume) => (campActiv === nume ? fundalActiv : 'transparent')
+  const stilCamp = {
+    font: 'inherit', color: 'inherit', background: 'transparent',
+    border: 'none', outline: 'none', padding: 0, margin: 0,
+    width: '100%', display: 'block', borderRadius: '6px', WebkitAppearance: 'none',
+  }
+
+  function tastaIncheie(e) {
+    // Enter inseamna "gata", nu "rand nou". Randul nou nici nu s-ar vedea pe
+    // oglinda - textul se afiseaza fara pastrarea randurilor - iar asa omul
+    // inchide tastatura exact din tasta pe care scrie "gata".
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault()
+      e.currentTarget.blur()
+    }
+  }
+
+  const numeRef = useRef(null)
+  const captionRef = useRef(null)
+  const [latimeNume, setLatimeNume] = useState(0)
+
+  // Cat loc ocupa numele, ca descrierea sa inceapa fix dupa el.
+  //
+  // Nu o masuram o singura data la montare: fontul site-ului se incarca dupa
+  // primul randat, iar atunci numele se latește cu cativa pixeli si descrierea
+  // ar ramane pornita din locul vechi, intrata peste el. ResizeObserver prinde
+  // si incarcarea fontului, si schimbarea numelui de catre client.
+  //
+  // Citim offsetWidth, nu getBoundingClientRect: text-indent se masoara in
+  // pixelii proprii ai elementului, iar dreptunghiul vizual ar veni deja
+  // inmultit cu zoom-ul pe care configuratorul il pune pe baby.halo.
+  useLayoutEffect(() => {
+    const el = numeRef.current
+    if (!editabil || !el) return
+    const masoara = () => setLatimeNume(el.offsetWidth)
+    masoara()
+    const obs = new ResizeObserver(masoara)
+    obs.observe(el)
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(masoara).catch(() => {})
+    return () => obs.disconnect()
+  }, [editabil, username])
+
+  // Campul creste cu textul. Fara asta ar aparea o bara de derulare in
+  // mijlocul oglinzii si randurile scrise ar ramane ascunse.
+  useEffect(() => {
+    const el = captionRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 'px'
+  }, [caption, latimeNume, editabil])
 
   return (
     <div style={{ position: 'relative', width: '100%', aspectRatio, display: 'flex', flexDirection: 'column', background: postBg, borderRadius: '44px', overflow: 'hidden', border: postBodyBorder, boxShadow: glow + '0 30px 55px -20px rgba(0,0,0,0.5)', transition: 'background 0.35s ease' }}>
@@ -89,7 +173,23 @@ export default function MirrorPreview({
               <span style={{ fontSize: '19px', fontWeight: '700', color: postText, letterSpacing: '-0.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{username}</span>
               {verified && <VerifiedBadge size={17} />}
             </div>
-            {location && <span style={{ fontSize: '12px', color: postText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{location}</span>}
+            {locatieVizibila && (editabil ? (
+              <input
+                value={location}
+                onChange={(e) => onLocationChange && onLocationChange(e.target.value)}
+                onFocus={() => setCampActiv('locatie')}
+                onBlur={() => setCampActiv(null)}
+                onKeyDown={tastaIncheie}
+                placeholder="orasul tau"
+                aria-label="Orasul scris pe oglinda"
+                enterKeyHint="done"
+                spellCheck={false}
+                autoCorrect="off"
+                style={{ ...stilCamp, fontSize: '12px', background: fundal('locatie') }}
+              />
+            ) : location ? (
+              <span style={{ fontSize: '12px', color: postText, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{location}</span>
+            ) : null)}
           </div>
         </div>
         <div style={{ color: postText, flexShrink: 0, paddingLeft: '8px' }}><DotsIcon /></div>
@@ -112,9 +212,43 @@ export default function MirrorPreview({
       </div>
 
       {/* Caption + hashtags */}
-      <div style={{ padding: '5px 16px 2px', fontSize: '14px', color: postText, lineHeight: '1.4' }}>
-        <span style={{ fontWeight: '700' }}>{username}</span>{'  '}
-        <span style={{ fontStyle: 'italic' }}>{caption}</span>
+      <div style={{ position: 'relative', padding: '5px 16px 2px', fontSize: '14px', color: postText, lineHeight: '1.4' }}>
+        {editabil ? (
+          <>
+            {/* Numele sta deasupra campului, iar textul incepe dupa el printr-un
+                text-indent masurat: asa primul rand arata exact ca pana acum -
+                nume ingrosat, apoi descrierea - iar randurile urmatoare curg
+                sub el, ca pe Instagram. Un <textarea> nu poate curge in jurul
+                altui element, deci asta e singurul fel in care editarea reala
+                pastreaza forma postarii. */}
+            <span ref={numeRef} aria-hidden style={{ position: 'absolute', left: '16px', top: '5px', fontWeight: '700', whiteSpace: 'pre', pointerEvents: 'none' }}>{username + '  '}</span>
+            <textarea
+              ref={captionRef}
+              rows={1}
+              value={caption}
+              onChange={(e) => onCaptionChange && onCaptionChange(e.target.value)}
+              onFocus={() => setCampActiv('descriere')}
+              onBlur={() => setCampActiv(null)}
+              onKeyDown={tastaIncheie}
+              placeholder="descrierea ta"
+              aria-label="Descrierea scrisa pe oglinda"
+              enterKeyHint="done"
+              // Corectorul browserului punea linii rosii ondulate sub textul
+              // romanesc scris fara diacritice. Pe o previzualizare de produs
+              // arata ca si cum ar face parte din desenul de pe sticla, iar
+              // autocorectia de pe iPhone ar putea schimba in tacere un cuvant
+              // care ajunge tiparit.
+              spellCheck={false}
+              autoCorrect="off"
+              style={{ ...stilCamp, fontStyle: 'italic', lineHeight: '1.4', textIndent: latimeNume + 'px', resize: 'none', overflow: 'hidden', background: fundal('descriere') }}
+            />
+          </>
+        ) : (
+          <>
+            <span style={{ fontWeight: '700' }}>{username}</span>{'  '}
+            <span style={{ fontStyle: 'italic' }}>{caption}</span>
+          </>
+        )}
       </div>
       <div style={{ padding: '3px 16px 14px', fontSize: '14px', fontStyle: 'italic', color: postText }}>{hashtags}</div>
 
