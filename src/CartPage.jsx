@@ -145,6 +145,15 @@ export default function CartPage() {
           navigate('/multumim?comanda=' + encodeURIComponent(result.order_id) + '&cheie=' + encodeURIComponent(result.order_key))
           return
         }
+        // Clientul a cerut ramburs, dar serverul nu l-a confirmat - semn ca
+        // acolo ruleaza inca o versiune care nu stie de ramburs. Comanda
+        // exista oricum, deci o preluam noi. Ce NU facem e sa-l trimitem la o
+        // pagina de card pe care tocmai a refuzat-o.
+        if (form.paymentMethod === 'ramburs') {
+          clear()
+          setSent(true)
+          return
+        }
         if (result.payment_available && result.payment_url) {
           // Cosul NU se goleste aici. Daca omului ii e refuzat cardul sau se
           // razgandeste, se intoarce si il gaseste intact, in loc sa
